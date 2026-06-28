@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GetAns &mdash; WatchOS Equation Solver | Apple Watch 数学求解工具</title>
+    <meta name="description" content="GetAns 是独立 Apple Watch 应用，支持多项式方程组、分式方程、丢番图整数方程、多元因式分解、描述统计，每道题目输出完整递等式推导，内置图表与公式手册。">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg-primary: #f8fafc;
+            --bg-secondary: #ffffff;
+            --bg-card: #ffffff;
+            --bg-alt: #f1f5f9;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #94a3b8;
+            --accent: #0891b2;
+            --accent-light: #06b6d4;
+            --accent-gradient: linear-gradient(135deg, #0891b2, #6366f1);
+            --accent-gradient-subtle: linear-gradient(135deg, rgba(8,145,178,0.08), rgba(99,102,241,0.06));
+            --border: #e2e8f0;
+            --border-light: #f1f5f9;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.07), 0 2px 4px -2px rgba(0,0,0,0.05);
+            --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -4px rgba(0,0,0,0.04);
+            --shadow-glow: 0 0 40px rgba(8, 145, 178, 0.12);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --max-width: 1100px;
+        }
+
+        html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .bg-grid {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.35;
+            background-image:
+                linear-gradient(var(--border-light) 1px, transparent 1px),
+                linear-gradient(90deg, var(--border-light) 1px, transparent 1px);
+            background-size: 60px 60px;
+            mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, black 20%, transparent 70%);
+            -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, black 20%, transparent 70%);
+        }
+
+        .nav {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(255,255,255,0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+        }
+        .nav-inner {
+            max-width: var(--max-width);
+            margin: 0 auto;
+            padding: 0 24px;
+            height: 56px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .nav-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            text-decoration: none;
+            letter-spacing: -0.01em;
+        }
+        .nav-logo-icon {
+            width: 36px; height: 36px;
+            border-radius: 8px;
+            display: block;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
+        .nav-links { display: flex; gap: 32px; list-style: none; }
+        .nav-links a {
+            text-decoration: none;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: color 0.2s;
+        }
+        .nav-links a:hover { color: var(--accent); }
+        .nav-cta a {
+            padding: 8px 20px;
+            background: var(--accent-gradient);
+            color: #fff;
+            border-radius: 100px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-decoration: none;
+        }
+
+        .hero {
+            position: relative;
+            z-index: 1;
+            padding: 120px 24px 100px;
+            text-align: center;
+            overflow: hidden;
+        }
+        .hero::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 900px;
+            height: 900px;
+            background: radial-gradient(circle, rgba(8,145,178,0.06) 0%, transparent 70%);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .hero-badge {
+            display: inline-block;
+            padding: 6px 18px;
+            background: rgba(8, 145, 178, 0.08);
+            border: 1px solid rgba(8, 145, 178, 0.15);
+            border-radius: 100px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--accent);
+            letter-spacing: 0.5px;
+            margin-bottom: 28px;
+            position: relative;
+        }
+        .hero h1 {
+            font-size: clamp(2.8rem, 6vw, 4.2rem);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            line-height: 1.08;
+            margin-bottom: 24px;
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            position: relative;
+        }
+        .hero-subtitle {
+            font-size: 1.2rem;
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin: 0 auto 20px;
+            line-height: 1.75;
+            position: relative;
+        }
+        .hero-tagline {
+            font-size: 1.3rem; font-weight: 700; letter-spacing: 0.08em;
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 28px; position: relative;
+        }
+        .lang-en { font-size: 0.88rem; color: var(--text-muted); letter-spacing: 0.02em; }
+        .card-tagline { display: block; font-size: 0.78rem; font-weight: 600; color: var(--accent); margin-top: 2px; letter-spacing: 0.06em; }
+        .card-tagline-en { display: block; font-size: 0.72rem; font-weight: 400; color: var(--text-muted); margin-top: 1px; }
+        .section-subhead { display: block; font-size: 0.85rem; font-weight: 500; color: var(--text-muted); letter-spacing: 0.03em; margin-top: 4px; }
+        .hero-tagline-en {
+            display: block; font-size: 0.85rem; font-weight: 500;
+            letter-spacing: 0.04em; margin-top: 4px;
+            opacity: 0.7;
+        }
+        .hero-detail {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            max-width: 520px;
+            margin: 0 auto 40px;
+            line-height: 1.65;
+            position: relative;
+        }
+        .hero-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+            position: relative;
+            margin-bottom: 64px;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 13px 30px;
+            border-radius: 100px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: var(--accent-gradient);
+            color: #fff;
+            box-shadow: 0 4px 24px rgba(99, 102, 241, 0.3);
+        }
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 32px rgba(99, 102, 241, 0.4);
+        }
+        .btn-ghost {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+        .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+        .hero-mockup {
+            max-width: 860px;
+            margin: 0 auto;
+            position: relative;
+        }
+        .mockup-frame {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            box-shadow: var(--shadow-lg), var(--shadow-glow);
+        }
+        .mockup-frame img {
+            width: 100%;
+            height: auto;
+            border-radius: var(--radius-sm);
+            display: block;
+        }
+        .mockup-placeholder {
+            width: 100%;
+            aspect-ratio: 2.2;
+            background: var(--accent-gradient-subtle);
+            border-radius: var(--radius-sm);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+        .mockup-placeholder .ph-icon { font-size: 2.5rem; opacity: 0.5; }
+        .mockup-label {
+            margin-top: 14px;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        .stats-strip {
+            position: relative;
+            z-index: 1;
+            padding: 0 24px;
+            margin-top: -28px;
+        }
+        .stats-inner {
+            max-width: var(--max-width);
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1px;
+            background: var(--border);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+        .stat-item {
+            background: var(--bg-card);
+            padding: 36px 24px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 2.2rem;
+            font-weight: 800;
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+        .stat-label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-top: 6px;
+        }
+        .stat-detail {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .section {
+            position: relative;
+            z-index: 1;
+            padding: 100px 24px;
+        }
+        .section-alt { background: var(--bg-secondary); }
+        .section-inner { max-width: var(--max-width); margin: 0 auto; }
+        .section-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--accent);
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 14px;
+        }
+        .section h2 {
+            font-size: 2.1rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            margin-bottom: 18px;
+            color: var(--text-primary);
+        }
+        .section-desc {
+            font-size: 1.05rem;
+            color: var(--text-secondary);
+            max-width: 560px;
+            margin-bottom: 56px;
+            line-height: 1.7;
+        }
+
+        .feature-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 64px;
+            align-items: center;
+            margin-bottom: 80px;
+        }
+        .feature-row:last-child { margin-bottom: 0; }
+        .feature-row.reverse { direction: rtl; }
+        .feature-row.reverse > * { direction: ltr; }
+        .feature-text h3 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 14px;
+            color: var(--text-primary);
+        }
+        .feature-text .feature-tag {
+            display: inline-block;
+            padding: 4px 12px;
+            background: rgba(8, 145, 178, 0.08);
+            border-radius: 100px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 16px;
+        }
+        .feature-text p {
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+            line-height: 1.7;
+            margin-bottom: 16px;
+        }
+        .feature-text ul {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .feature-text ul li {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            padding-left: 20px;
+            position: relative;
+        }
+        .feature-text ul li::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 8px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+        }
+        .feature-img {
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-md);
+        }
+        .feature-img img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        .feature-img .img-placeholder {
+            aspect-ratio: 0.5625;
+            background: var(--accent-gradient-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .feature-img .img-placeholder .ph-label {
+            font-size: 0.75rem;
+            opacity: 0.7;
+        }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+            gap: 20px;
+        }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 28px;
+            transition: all 0.3s;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+            border-color: rgba(8, 145, 178, 0.25);
+        }
+        .card-icon {
+            width: 44px; height: 44px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            margin-bottom: 18px;
+        }
+        .card-icon.cyan { background: rgba(8, 145, 178, 0.1); color: var(--accent); }
+        .card-icon.indigo { background: rgba(99, 102, 241, 0.1); color: #6366f1; }
+        .card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; color: var(--text-primary); }
+        .card p { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.65; }
+
+        .sys-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 10px;
+        }
+        .sys-group { margin-bottom: 32px; }
+        .sys-group:last-child { margin-bottom: 0; }
+        .sys-group-label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+        .sys-chip {
+            display: block;
+            padding: 10px 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            text-align: center;
+            transition: all 0.2s;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .sys-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+        .tech-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            list-style: none;
+            margin-bottom: 40px;
+        }
+        .tech-list li {
+            padding: 9px 20px;
+            background: rgba(8, 145, 178, 0.05);
+            border: 1px solid rgba(8, 145, 178, 0.1);
+            border-radius: 100px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .arch-diagram {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 40px;
+            overflow-x: auto;
+        }
+        .arch-diagram pre {
+            font-family: "SF Mono", "Fira Code", "JetBrains Mono", monospace;
+            font-size: 0.82rem;
+            line-height: 1.65;
+            color: var(--text-secondary);
+            white-space: pre;
+        }
+        .arch-diagram pre .hl-box { color: var(--accent); font-weight: 600; }
+        .arch-diagram pre .hl-arrow { color: var(--text-muted); }
+
+        .steps {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 24px;
+        }
+        .step {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 28px;
+            position: relative;
+        }
+        .step-num {
+            width: 32px; height: 32px;
+            background: var(--accent-gradient);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.9rem;
+            margin-bottom: 16px;
+        }
+        .step h4 { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+        .step p { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6; }
+
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 16px;
+        }
+        .gallery-item {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+        .gallery-item img {
+            width: 100%;
+            display: block;
+        }
+        .gallery-item .img-placeholder {
+            aspect-ratio: 0.5625;
+            background: var(--accent-gradient-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .gallery-caption {
+            padding: 12px 16px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            border-top: 1px solid var(--border);
+        }
+
+        .compare-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 32px;
+        }
+        .compare-col {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+        .compare-col-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .compare-col-header h4 { font-size: 1.05rem; font-weight: 700; }
+        .compare-col-body { padding: 20px 24px; }
+        .compare-col-body ul {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .compare-col-body ul li {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            padding-left: 20px;
+            position: relative;
+        }
+        .compare-col-body ul li::before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            top: 0;
+            color: var(--accent);
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+
+        .footer {
+            position: relative;
+            z-index: 1;
+            border-top: 1px solid var(--border);
+            padding: 40px 24px;
+        }
+        .footer-inner {
+            max-width: var(--max-width);
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 32px;
+        }
+        .footer-col h5 {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin-bottom: 14px;
+        }
+        .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+        .footer-col ul li a {
+            text-decoration: none;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            transition: color 0.2s;
+        }
+        .footer-col ul li a:hover { color: var(--accent); }
+        .footer-bottom {
+            max-width: var(--max-width);
+            margin: 32px auto 0;
+            padding-top: 24px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+        }
+
+        @media (max-width: 900px) {
+            .feature-row { grid-template-columns: 1fr; gap: 32px; }
+            .feature-row.reverse { direction: ltr; }
+            .compare-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 768px) {
+            .nav-links { display: none; }
+            .stats-inner { grid-template-columns: repeat(2, 1fr); }
+            .hero { padding: 80px 20px 60px; }
+            .section { padding: 64px 20px; }
+            .footer-inner { flex-direction: column; }
+        }
+        @media (max-width: 480px) {
+            .cards-grid { grid-template-columns: 1fr; }
+            .stats-inner { grid-template-columns: 1fr 1fr; }
+            .hero h1 { font-size: 2rem; }
+            .steps { grid-template-columns: 1fr; }
+            .gallery { grid-template-columns: 1fr 1fr; }
+        }
+    
+        /* Scroll-driven animations (Apple-style, non-linear) */
+        [data-animate] { opacity: 0; will-change: transform, opacity; }
+        .hero [data-animate] { transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1), transform 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
+        .nav-scrolled { box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+
+    </style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+
+<nav class="nav">
+    <div class="nav-inner">
+        <a href="#" class="nav-logo">
+            <img class="nav-logo-icon" src="images/logo.png" alt="GetAns">
+            GetAns
+        </a>
+        <ul class="nav-links">
+            <li><a href="#solvers">七大求解器</a></li>
+            <li><a href="#tools">辅助工具</a></li>
+            <li><a href="#tech">技术架构</a></li>
+            <li><a href="#build">编译运行</a></li>
+        </ul>
+        <span class="nav-cta"><a href="https://github.com/Gao-Chenkai/StudyPulse" target="_blank" rel="noopener">GitHub</a></span>
+    </div>
+    </div>
+</nav>
+
+<header class="hero">
+    <span class="hero-badge" data-animate="scale-up">watchOS 11.6+ &middot; Swift 5 &middot; SwiftUI</span>
+    <h1 data-animate="scale-up">Equations Solved.<br>On Your Wrist.</h1>
+    <p class="hero-tagline" data-animate="scale-up">腕上数学计算器，分步求解所有方程。<span class="hero-tagline-en">Full step-by-step math solver for Apple Watch.</span></p>
+    <p class="hero-subtitle" data-animate="fade-up">
+            独立 Apple Watch 原生数学求解应用。<br>
+            <span class="lang-en">Polynomial & Systems & Fractional & Diophantine & Factorization & Statistics & Free Expression.</span>
+        </p>
+    <p class="hero-detail" data-animate="fade-up">支持多项式方程组、分式方程、丢番图整数方程、多元多项式因式分解、描述统计学；全部求解器输出完整递等式推导，内置函数图表、因式分解流程图、30+分类数学公式手册，支持Siri快捷指令与表盘小组件。</p>
+    <div class="hero-actions" data-animate="slide-right">
+        <a href="#solvers" class="btn btn-primary">查看七大求解器 &darr;</a>
+        <a href="#tech" class="btn btn-ghost">&#9900; 项目源码结构</a>
+    </div>
+    <div class="hero-mockup">
+        <div class="mockup-frame">
+            <img src="images/watch-mockup.png" alt="GetAns Watch App 预览" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+            <div class="mockup-placeholder" style="display:none">
+                <span class="ph-icon">&#8986;</span>
+                <span>Apple Watch 应用预览截图</span>
+            </div>
+        </div>
+        <div class="mockup-label">将手表界面截图保存为 <code>images/watch-mockup.png</code></div>
+    </div>
+</header>
+
+<div class="stats-strip">
+    <div class="stats-inner">
+        <div class="stat-item" data-animate="expand" data-delay="0">
+            <div class="stat-value">7</div>
+            <div class="stat-label">独立求解器 <span class="lang-en">Solver Modes</span></div>
+            <div class="stat-detail">二次方程/线性方程组/分式/自由式/因式分解/统计/丢番图</div>
+        </div>
+        <div class="stat-item" data-animate="expand" data-delay="0">
+            <div class="stat-value">9</div>
+            <div class="stat-label">因式分解算法 <span class="lang-en">Factor Strategies</span></div>
+            <div class="stat-detail">公因式、平方/立方和差、十字相乘、分组等全套策略</div>
+        </div>
+        <div class="stat-item" data-animate="expand" data-delay="0">
+            <div class="stat-value">30+</div>
+            <div class="stat-label">内置数学公式 <span class="lang-en">Formula Catalog</span></div>
+            <div class="stat-detail">代数/几何/三角/微积分/数列/概率分类手册</div>
+        </div>
+        <div class="stat-item" data-animate="expand" data-delay="0">
+            <div class="stat-value">全平台</div>
+            <div class="stat-label">WatchOS 原生 <span class="lang-en">Native Watch App</span></div>
+            <div class="stat-detail">自定义震动键盘、图表、Siri、表盘小组件、本地历史记录</div>
+        </div>
+    </div>
+</div>
+
+<section class="section" id="solvers" data-animate="fade-up">
+    <div class="section-inner">
+        <div class="section-label" data-animate="fade-up">七大求解器 <span class="section-subhead">Seven Solvers</span></div>
+        <h2 data-animate="fade-up">覆盖中小学至大学基础数学方程求解</h2>
+        <p class="section-desc" data-animate="fade-up">每一种求解模式均输出完整分步递等式推导，配套可视化图表直观展示函数图像、交点、渐近线、分布直方图。</p>
+
+        <div class="cards-grid">
+            <div class="card" data-animate="scale-up">
+                <div class="card-icon cyan">&#8730;</div>
+                <h3>二次方程求解 <span class="lang-en">Quadratic</span></h3>
+                <span class="card-tagline">判别式+抛物线图像。</span> <span class="card-tagline-en">Discriminant + Parabola Chart.</span>
+                <p>输入 ax²+bx+c=0，输出两根、判别式完整推导，绘制含顶点、零点的抛物线图表。</p>
+            </div>
+            <div class="card" data-animate="scale-up">
+                <div class="card-icon indigo">&#8722;</div>
+                <h3>二元线性方程组 <span class="lang-en">Linear System</span></h3>
+                <span class="card-tagline">唯一/无穷/无解判定。</span> <span class="card-tagline-en">Unique / Infinite / No Solution.</span>
+                <p>二元一次联立方程，判定解类型，绘制两条直线与交点坐标图。</p>
+            </div>
+            <div class="card" data-animate="scale-up">
+                <div class="card-icon cyan">&#8260;</div>
+                <h3>分式方程 <span class="lang-en">Fractional</span></h3>
+                <span class="card-tagline">分母定义域校验。</span> <span class="card-tagline-en">Denominator Validation.</span>
+                <p>分式等式求解，自动排除分母为零的增根，绘制含渐近线双曲线。</p>
+            </div>
+            <div class="card" data-animate="scale-up">
+                <div class="card-icon indigo">&#128452;</div>
+                <h3>自由表达式求解 <span class="lang-en">Free Mode</span></h3>
+                <span class="card-tagline">1-3变量通用数值解。</span> <span class="card-tagline-en">Generic Multi-Variable Solver.</span>
+                <p>任意双表达式等式，网格搜索+牛顿法+梯度下降求数值根，分数精确展示。</p>
+            </div>
+            <div class="card" data-animate="scale-up">
+                <div class="card-icon cyan">&#8862;</div>
+                <h3>多元多项式因式分解 <span class="lang-en">Factorization</span></h3>
+                <span class="card-tagline">9套分解策略流程图。</span> <span class="card-tagline-en">9 Factor Strategies Flowchart.</span>
+                <p>支持x²−y²、完全平方、十字相乘等多元多项式，输出分解步骤与策略流程图。</p>
+            </div>
+            <div class="card" data-animate="scale-up">
+                <div class="card-icon indigo">&#128202;</div>
+                <h3>描述统计学 <span class="lang-en">Statistics</span></h3>
+                <span class="card-tagline">多列数据直方图。</span> <span class="card-tagline-en">Histogram & Frequency Table.</span>
+                <p>多行多列数据表输入，输出均值/方差/最值等统计量，生成频率直方图。</p>
+            </div>
+            <div class="card" data-animate="scale-up">
+                <div class="card-icon cyan">&#8464;</div>
+                <h3>丢番图整数方程 <span class="lang-en">Diophantine</span></h3>
+                <span class="card-tagline">整数通解+范围筛选。</span> <span class="card-tagline-en">General Integer Solution.</span>
+                <p>ax+by=c 不定方程，输出通解公式，支持全部整数/正整数/自然数/自定义区间解集。</p>
+            </div>
+        </div>
+
+
+        <div class="feature-row" data-animate="fade-up">
+            <div class="feature-text">
+                <span class="feature-tag">分步递等式核心</span>
+                <h3>全求解器统一分步推导输出</h3>
+                <span class="card-tagline">每一步计算清晰可见。</span> <span class="card-tagline-en">Every derivation step recorded.</span>
+                <p>所有求解逻辑内置 steps 字符串数组，界面自动渲染带编号的推导列表，学生可完整看懂计算逻辑，不跳过关键化简、移项、判别、验根步骤。</p>
+                <ul>
+                    <li>判别式、增根校验、整数约束等特殊步骤强制展示</li>
+                    <li>分数优先渲染引擎，浮点数全部转为精确有理数</li>
+                    <li>因式分解自动标注当前启用的分解策略</li>
+                    <li>统计模块输出完整频率计算、均值方差推导过程</li>
+                </ul>
+            </div>
+            <div class="feature-img" data-animate="feature-img">
+                <img src="images/steps-view.png" alt="分步推导界面" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                <div class="img-placeholder" style="display:none"><span>&#128203;</span><span>steps-view.png</span></div>
+            </div>
+        </div>
+
+        <div class="feature-row reverse" data-animate="fade-up">
+            <div class="feature-text">
+                <span class="feature-tag">原生图表组件</span>
+                <h3>SwiftUI 零依赖可视化图表</h3>
+                <span class="card-tagline">手表屏幕流畅绘图。</span> <span class="card-tagline-en">Zero-dependency Watch Charts.</span>
+                <p>自研 PolylineChartView、HistogramView、FlowChartView，无需第三方图表库，在小尺寸手表屏幕自适应渲染函数曲线、分布直方图、分解策略流程图。</p>
+                <ul>
+                    <li>二次方程：抛物线、顶点、零点标注</li>
+                    <li>线性方程组：两条直线与交点标记</li>
+                    <li>分式方程：双曲线+垂直渐近线</li>
+                    <li>因式分解：垂直策略执行流程图</li>
+                </ul>
+            </div>
+            <div class="feature-img" data-animate="feature-img">
+                <img src="images/chart-view.png" alt="函数图表展示" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                <div class="img-placeholder" style="display:none"><span>&#128200;</span><span>chart-view.png</span></div>
+            </div>
+        </div>
+    </div>
+
+</section>
+
+<section class="section section-alt" id="tools" data-animate="fade-up">
+    <div class="section-inner">
+        <div class="section-label">配套工具 <span class="section-subhead">Reference Tools</span></div>
+        <h2>公式手册、数值计算器、本地历史记录</h2>
+        <p class="section-desc">内置三大辅助工具，脱离求解器也可快速查阅公式、代入数值计算、回溯过往计算记录。</p>
+
+        <div class="cards-grid">
+            <div class="card" data-animate="scale-up">
+                <div class="card-icon cyan">&#128214;</div>
+                <h3>分类公式手册 <span class="lang-en">Formula Catalog</span></h3>
+                <p>30+ 数学公式按代数/几何/三角/微积分/数列/概率分类，每条附带表达式、文字说明、示例。</p>
+            </div>
+            <div class="card" data-animate="scale-up">
+                <div class="card-icon indigo">&#128450;</div>
+                <h3>公式代入计算器 <span class="lang-en">Formula Calculator</span></h3>
+                <p>任意带 FormulaCalculator 标识的公式可直接填入数字，一键计算结果，无需手动整理方程。</p>
+            </div>
+            <div class="card" data-animate="scale-up">
+                <div class="card-icon cyan">&#128190;</div>
+                <h3>本地求解历史 <span class="lang-en">History Storage</span></h3>
+                <p>倒序存储所有计算记录，点击条目自动回填原求解器输入，本地持久化不联网。</p>
+            </div>
+        </div>
+
+        <div class="feature-row" style="margin-top:48px" data-animate="fade-up">
+            <div class="feature-text">
+                <span class="feature-tag">手表专属自定义键盘</span>
+                <h3>带震动反馈三色分层键盘</h3>
+                <span class="card-tagline">小屏幕高效输入数学式。</span> <span class="card-tagline-en">Haptic Math Keyboard for Watch.</span>
+                <p>专为手表窄屏设计三布局键盘：数字/字母/函数；按键分色区分，每次点击触发手表震动反馈。</p>
+                <ul>
+                    <li>数字灰色、运算符蓝色、变量青色、函数橙色、操作红色</li>
+                    <li>WKInterfaceDevice 原生震动API，区分普通/确认/删除触感</li>
+                    <li>变量、根号、平方、分式等数学快捷键一键输入</li>
+                </ul>
+            </div>
+            <div class="feature-img" data-animate="feature-img">
+                <img src="images/watch-keyboard.png" alt="手表数学键盘" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                <div class="img-placeholder" style="display:none"><span>&#8986;</span><span>watch-keyboard.png</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="tech" data-animate="fade-up">
+    <div class="section-inner">
+        <div class="section-label">技术栈与架构 <span class="section-subhead">Tech Stack & MVVM</span></div>
+        <h2>WatchOS 原生 MVVM 分层架构</h2>
+        <p class="section-desc">完整符号多项式引擎、精确分数运算、Siri意图、表盘小组件数据同步，全Swift原生实现无第三方依赖。</p>
+        <ul class="tech-list">
+            <li>watchOS 11.6+</li>
+            <li>Swift 5</li>
+            <li>SwiftUI</li>
+            <li>MVVM 架构</li>
+            <li>自定义Chart视图（零依赖）</li>
+            <li>精确分数Fraction(Int64)引擎</li>
+            <li>9策略多元多项式分解引擎</li>
+            <li>Shunting-yard 表达式分词求值器</li>
+            <li>App Intents / Siri快捷指令</li>
+            <li>Watch Complication 表盘小组件</li>
+            <li>本地JSON持久化历史记录</li>
+            <li>自定义震动键盘WKInterfaceDevice</li>
+        </ul>
+
+        <h3 style="font-size:1.1rem;margin-bottom:16px;color:var(--text-primary)">项目目录架构</h3>
+        <div class="arch-diagram">
+            <pre>GetAns/
+<span class="hl-arrow">├── GetAns Watch App/</span>
+<span class="hl-arrow">│   ├── App/</span>
+<span class="hl-arrow">│   │   └── GetAnsApp.swift                 # @main 程序入口</span>
+<span class="hl-arrow">│   ├── Helpers/</span>
+<span class="hl-arrow">│   │   ├── GetAnsIntents.swift             # Siri快捷指令意图</span>
+<span class="hl-arrow">│   │   └── KeyboardHelpers.swift           # 键盘震动、按键布局</span>
+<span class="hl-arrow">│   ├── Models/</span>
+<span class="hl-arrow">│   │   ├── ChartModels.swift               # 图表数据模型</span>
+<span class="hl-arrow">│   │   ├── Formula.swift                   # 公式与计算器模型</span>
+<span class="hl-arrow">│   │   ├── FormulaCatalog.swift            # 30+内置公式库</span>
+<span class="hl-arrow">│   │   ├── Fraction.swift                  # 精确有理数运算</span>
+<span class="hl-arrow">│   │   ├── HistoryEntry.swift              # 历史记录持久化模型</span>
+<span class="hl-arrow">│   │   ├── MathExpression.swift            # 调度场算法表达式解析</span>
+<span class="hl-arrow">│   │   ├── Polynomial.swift                # 多元多项式与分解逻辑</span>
+<span class="hl-arrow">│   │   └── PolynomialParser.swift          # 字符串转多项式解析器</span>
+<span class="hl-arrow">│   ├── Shared/</span>
+<span class="hl-arrow">│   │   ├── LastSolveSnapshot.swift         # 表盘小组件状态快照</span>
+<span class="hl-arrow">│   │   └── SharedStore.swift               # Widget跨进程数据存储</span>
+<span class="hl-arrow">│   ├── Solvers/</span>
+<span class="hl-arrow">│   │   ├── EquationSolver.swift            # 二次/线性/分式求解器</span>
+<span class="hl-arrow">│   │   ├── FreeModeSolver.swift            # 自由式数值求解</span>
+<span class="hl-arrow">│   │   └── StatisticsSolver.swift          # 统计分析引擎</span>
+<span class="hl-arrow">│   ├── Stores/</span>
+<span class="hl-arrow">│   │   ├── HistoryStore.swift              # 本地历史持久化仓库</span>
+<span class="hl-arrow">│   │   ├── IntentBridge.swift              # Siri参数桥接ViewModel</span>
+<span class="hl-arrow">│   │   └── Navigator.swift                 # 全局路由导航</span>
+<span class="hl-arrow">│   ├── ViewModels/</span>
+<span class="hl-arrow">│   │   ├── DiophantineViewModel.swift
+<span class="hl-arrow">│   │   ├── FactorizationViewModel.swift
+<span class="hl-arrow">│   │   ├── FractionalViewModel.swift
+<span class="hl-arrow">│   │   ├── FreeModeViewModel.swift
+<span class="hl-arrow">│   │   ├── LinearSystemViewModel.swift
+<span class="hl-arrow">│   │   ├── QuadraticViewModel.swift
+<span class="hl-arrow">│   │   └── StatisticsViewModel.swift
+<span class="hl-arrow">│   └── Views/                              # 全部手表界面SwiftUI视图</span>
+<span class="hl-arrow">└── GetAns.xcodeproj/                      # Xcode工程文件</span>
+</pre>
+        </div>
+    </div>
+</section>
+
+<section class="section section-alt" id="build" data-animate="fade-up">
+    <div class="section-inner">
+        <div class="section-label">构建与运行 <span class="section-subhead">Quick Start Build</span></div>
+        <h2>Xcode 编译运行命令</h2>
+        <p class="section-desc">两种构建方式：Xcode图形界面打开工程，或终端 xcodebuild 命令行编译手表模拟器目标。</p>
+        <div class="arch-diagram">
+<pre># 终端命令行构建
+xcodebuild -scheme "GetAns Watch App" \
+  -destination 'platform=watchOS Simulator,name=Apple Watch Series 11 (46mm)' build
+
+# 图形界面操作
+# 1. 打开 GetAns.xcodeproj
+# 2. Scheme 选择 GetAns Watch App
+# 3. 选择手表模拟器或真机，Cmd+R 运行
+</pre>
+        </div>
+
+        <div style="margin-top:40px;">
+            <h3 style="margin-bottom:12px;">开发依赖要求</h3>
+            <ul class="tech-list">
+                <li>macOS 最新系统</li>
+                <li>Xcode 支持 watchOS 11.6</li>
+                <li>Swift 5 编译环境</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<footer class="footer">
+    <div class="footer-inner">
+        <div class="footer-col">
+            <h5>功能模块</h5>
+            <ul>
+                <li><a href="#solvers">七大求解器</a></li>
+                <li><a href="#tools">公式与计算器工具</a></li>
+                <li><a href="#tech">架构与源码</a></li>
+                <li><a href="#build">项目构建</a></li>
+            </ul>
+        </div>
+        <div class="footer-col">
+            <h5>技术能力</h5>
+            <ul>
+                <li><a href="#tech">MVVM 分层</a></li>
+                <li><a href="#solvers">分步推导引擎</a></li>
+                <li><a href="#tools">手表专属键盘</a></li>
+                <li><a href="#tools">Siri & 表盘小组件</a></li>
+            </ul>
+        </div>
+        <div class="footer-col">
+            <h5>开发规范</h5>
+            <ul>
+                <li><a href="#build">Xcode 编译命令</a></li>
+                <li><a href="#tech">目录结构说明</a></li>
+            </ul>
+        </div>
+        <div class="footer-col">
+            <h5>许可</h5>
+            <ul>
+                <li><a href="#">内部项目，非开源</a></li>
+            </ul>
+        </div>
+    </div>
+    <div class="footer-bottom">
+        <span>GetAns — WatchOS Equation Solver &ensp;&copy; Internal Project</span>
+        <span>Internal Private Project</span>
+    </div>
+</footer>
+
+<script>
+// 滚动入场动画 - 原版StudyPulse动画逻辑
+document.addEventListener('DOMContentLoaded', () => {
+  const animItems = document.querySelectorAll('[data-animate]');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.style.opacity = '1';
+        entry.target.style.transform = 'translateY(0)';
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.08 });
+
+  animItems.forEach(el => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(24px)';
+    el.style.transition = 'opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1), transform 0.9s cubic-bezier(0.16, 1, 0.3, 1)';
+    observer.observe(el);
+  });
+
+  // 导航栏滚动阴影
+  const nav = document.querySelector('.nav');
+  window.addEventListener('scroll', () => {
+    if (window.scrollY > 10) nav.classList.add('nav-scrolled');
+    else nav.classList.remove('nav-scrolled');
+  })
+})
+</script>
+
+</body>
+</html>
